@@ -4,7 +4,7 @@ Ferramenta para Windows da FIC Materiais Elétricos. Ela compara a tabela de pre
 
 ## Arquivos necessários
 
-1. **Tabela do fornecedor** — obrigatória. Aceita o `.xlsx` da Casa do Lojista ou o catálogo `.pdf` da Elétrica Aricanduva; o fornecedor é identificado pelo nome do arquivo e pela extensão. O catálogo em PDF leva cerca de 30 segundos para ser lido.
+1. **Tabela do fornecedor** — obrigatória. Aceita o `.xlsx` da Casa do Lojista ou o catálogo `.pdf` da Elétrica Aricanduva; o fornecedor é identificado pela extensão. O catálogo em PDF leva cerca de 30 segundos para ser lido.
 2. **Planilha de compras do fornecedor (.csv)** — obrigatória. Exportada do sistema, com as colunas `Cód. Interno`, `Unidade`, `Descrição`, `Vl. Custo` e `NRO_FABRICANTE`. O `NRO_FABRICANTE` é o código do produto na tabela do fornecedor. A coluna `FORNECEDOR` é opcional e, quando existe, é usada para conferir se a planilha é do mesmo fornecedor da tabela.
 3. **Exportação de produtos do sistema (.csv)** — opcional. Com as colunas `Cód. Produto` e `Custo`. Quando informada, o custo atual vem dela; produtos que não estiverem nela usam o `Vl. Custo` da planilha de compras.
 

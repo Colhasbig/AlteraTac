@@ -139,3 +139,18 @@ def test_processar_fornecedor_trocado(xlsx_tabela, tmp_path):
     with pytest.raises(ErroDeFormato, match="mesmo fornecedor"):
         processar(xlsx_tabela, _compras_aricanduva(tmp_path), None, "05/12/2026", saida)
     assert not saida.exists()
+
+
+def test_processar_fornecedor_trocado_antes_de_ler_a_tabela(monkeypatch, tmp_path):
+    from alteratac import catalogo_aricanduva
+    def nao_deve_ler(caminho):
+        raise AssertionError("catálogo lido antes de conferir o fornecedor")
+    monkeypatch.setattr(catalogo_aricanduva, "ler_catalogo_aricanduva", nao_deve_ler)
+    from tests.conftest import CAB_COMPRAS
+    c = tmp_path / "compras_cl.csv"
+    c.write_text(CAB_COMPRAS + '\n"1";"7";"PC";"X";"M";"0,98";"CASA DO LOJISTA ATAC. M.C LTDA";"047016";\n',
+                 encoding="utf-8-sig")
+    saida = tmp_path / "r.pdf"
+    with pytest.raises(ErroDeFormato, match="mesmo fornecedor"):
+        processar(tmp_path / "catalogo.pdf", c, None, "08/12/2026", saida)
+    assert not saida.exists()

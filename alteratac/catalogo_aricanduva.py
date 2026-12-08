@@ -151,13 +151,18 @@ def itens_das_paginas(paginas: Iterable[tuple[float, list[dict]]]) -> list[ItemT
 def _paginas_do_pdf(caminho) -> Iterator[tuple[float, list[dict]]]:
     with pdfplumber.open(caminho) as pdf:
         for pagina in pdf.pages:
-            yield pagina.width, pagina.extract_words(x_tolerance=1.5, extra_attrs=["size", "fontname"])
+            palavras = pagina.extract_words(x_tolerance=1.5, extra_attrs=["size", "fontname"])
+            largura = pagina.width
+            pagina.close()  # sem isso o pdfplumber mantém o layout de todas as páginas em memória
+            yield largura, palavras
 
 
 def ler_catalogo_aricanduva(caminho) -> dict[str, ItemTabela]:
     erro = ErroDeFormato(f"{_nome(caminho)}: não parece o catálogo da Elétrica Aricanduva.")
     try:
         itens = itens_das_paginas(_paginas_do_pdf(caminho))
+    except (OSError, MemoryError):
+        raise  # o app já explica problemas de arquivo; memória não é "formato"
     except Exception as exc:
         raise erro from exc
     if not itens:

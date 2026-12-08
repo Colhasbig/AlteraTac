@@ -77,3 +77,48 @@ def test_codigo_repetido_fica_o_primeiro(monkeypatch, tmp_path):
     assert list(itens) == ["11111", "22222"]
     assert itens["11111"].descricao == "PRIMEIRO"
     assert isinstance(itens["11111"], ItemTabela)
+
+
+def test_paginas_do_pdf_fecha_cada_pagina(monkeypatch, tmp_path):
+    import pdfplumber
+    from alteratac.catalogo_aricanduva import _paginas_do_pdf
+    fechadas = []
+
+    class Pagina:
+        width = 600
+
+        def __init__(self, n):
+            self.n = n
+
+        def extract_words(self, **kw):
+            assert self.n not in fechadas  # fecha só depois de extrair
+            return [{"n": self.n}]
+
+        def close(self):
+            fechadas.append(self.n)
+
+    class Pdf:
+        pages = [Pagina(0), Pagina(1)]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(pdfplumber, "open", lambda caminho: Pdf())
+    saidas = list(_paginas_do_pdf(tmp_path / "x.pdf"))
+    assert saidas == [(600, [{"n": 0}]), (600, [{"n": 1}])]
+    assert fechadas == [0, 1]
+
+
+def test_oserror_e_memoryerror_propagam(monkeypatch, tmp_path):
+    from alteratac import catalogo_aricanduva as cat
+    for exc in (PermissionError("em uso"), MemoryError()):
+        def falha(caminho, exc=exc):
+            raise exc
+            yield
+        monkeypatch.setattr(cat, "_paginas_do_pdf", falha)
+        with pytest.raises(type(exc)):
+            cat.ler_catalogo_aricanduva(tmp_path / "cat.pdf")
+

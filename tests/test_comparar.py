@@ -127,8 +127,10 @@ def test_pcs():
 def test_rolo_sem_metragem_100m():
     f = fatores_embalagem("CORDAO 2X2,50", "MT", tab(desc="CONDLIGHT 2X12", un="RL"))
     assert f == {1, 100}
-    assert 300 in fatores_embalagem("CABO", "MT", tab(desc="MEGATRON 06/67 BCO 300M", un="RL"))
-    assert 50 in fatores_embalagem("SPIRAL", "MT", tab(desc="H 3/4 PRETO C/50MTS", un="RL"))
+    assert fatores_embalagem("CABO", "MT", tab(desc="MEGATRON 06/67 BCO 300M", un="RL")) == {1, 300}
+    assert fatores_embalagem("SPIRAL", "MT", tab(desc="H 3/4 PRETO C/50MTS", un="RL")) == {1, 50}
+    assert fatores_embalagem("CABO", "MT", tab(desc="FIO P/TELEF FE DROPS STE 200MT", un="RL")) == {1, 200}
+    assert fatores_embalagem("CABO", "MT", tab(desc="CABO FLEX 2.500M", un="RL")) == {1}
     assert 100 not in fatores_embalagem("CORDAO", "PC", tab(desc="CONDLIGHT 2X12", un="RL"))
 
 

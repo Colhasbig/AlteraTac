@@ -172,12 +172,12 @@ def ler_tabela(caminho) -> Tabela:
     return Tabela(fornecedor, ler_tabela_cl(caminho))
 
 
-def conferir_fornecedor(tabela: Tabela, compras: list[ItemCompra], caminho_compras) -> None:
-    palavra = FORNECEDORES[tabela.fornecedor]
+def conferir_fornecedor(fornecedor: str, compras: list[ItemCompra], caminho_compras) -> None:
+    palavra = FORNECEDORES[fornecedor]
     for c in compras:
         if c.fornecedor and palavra not in _sem_acento_maiusculo(c.fornecedor):
             raise ErroDeFormato(
                 f"A planilha de compras {_nome(caminho_compras)} é do fornecedor {c.fornecedor}, "
-                f"mas a tabela escolhida é da {tabela.fornecedor}. "
+                f"mas a tabela escolhida é da {fornecedor}. "
                 "Escolha os arquivos do mesmo fornecedor."
             )

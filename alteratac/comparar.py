@@ -46,11 +46,14 @@ def fatores_embalagem(desc_fic: str, un_fic: str, item: ItemTabela) -> set[float
         if int(m.group(1)) > 0:
             fatores.add(int(m.group(1)))
     if un_fic == "MT":
+        # "2.500M" etc. são rejeitados pelo lookbehind abaixo, mas ainda indicam metragem
+        tem_metragem = bool(re.search(r"(?<![\d,.])\d{1,3}(?:\.\d{3})+\s?M(?:TS?|ETROS)?\b", desc))
         for m in re.finditer(r"(?<![\d,.])(\d{2,4})\s?M(?:TS?|ETROS)?\b", desc):
             if int(m.group(1)) > 0:
                 fatores.add(int(m.group(1)))
-        if item.unidade == "RL":
-            fatores.add(100)  # rolo padrão
+                tem_metragem = True
+        if item.unidade == "RL" and not tem_metragem:
+            fatores.add(100)  # rolo padrão, só quando a descrição não traz metragem
     m = re.search(r"PCTE?\s?(\d{1,4})", desc_fic) or \
         re.search(r"(?:\bC/?)\s?(\d{1,4})\s*$", desc_fic.strip())
     if m and int(m.group(1)) > 1:

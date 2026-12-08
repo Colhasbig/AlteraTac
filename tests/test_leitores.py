@@ -134,8 +134,8 @@ def test_ler_tabela_pdf_chama_catalogo(monkeypatch, tmp_path):
 
 
 def test_conferir_fornecedor():
-    tab = Tabela("Elétrica Aricanduva", {})
+    tab = "Elétrica Aricanduva"
     conferir_fornecedor(tab, [_compra("Comercial Elétrica Aricanduva"), _compra("")], "c.csv")
     with pytest.raises(ErroDeFormato, match="CASA DO LOJISTA ATAC. M.C LTDA.*Elétrica Aricanduva"):
         conferir_fornecedor(tab, [_compra("CASA DO LOJISTA ATAC. M.C LTDA")], "c.csv")
-    conferir_fornecedor(Tabela("Casa do Lojista", {}), [_compra("CASA DO LOJISTA ATAC. M.C LTDA")], "c.csv")
+    conferir_fornecedor("Casa do Lojista", [_compra("CASA DO LOJISTA ATAC. M.C LTDA")], "c.csv")

@@ -49,10 +49,11 @@ def nome_relatorio(fornecedor: str, ddmm: str) -> str:
 def processar(tabela: Path, compras: Path, sistema: Path | None, data: str,
               saida: Path) -> Resultado:
     """Lê os arquivos, compara e grava o PDF em `saida`."""
-    tab = ler_tabela(tabela)
     comp = ler_compras(compras)
+    # antes de ler a tabela (o catálogo em PDF demora): fornecedor trocado não gera PDF
+    conferir_fornecedor(fornecedor_do_arquivo(tabela), comp, compras)
+    tab = ler_tabela(tabela)
     sis = ler_sistema(sistema) if sistema else None
-    conferir_fornecedor(tab, comp, compras)  # antes de comparar: fornecedor trocado não gera PDF
     resultado = comparar(comp, tab.itens, sis)
     arquivos = {"tabela": Path(tabela).name, "compras": Path(compras).name}
     if sistema:
@@ -167,7 +168,12 @@ def main() -> None:
         estado["pdf"] = None
         botao_abrir.config(state="disabled")
         botao_gerar.config(state="disabled")
-        var_resumo.set("Gerando relatório… o catálogo em PDF leva cerca de 30 segundos.")
+        try:
+            demorado = fornecedor_do_arquivo(tabela) == "Elétrica Aricanduva"
+        except ErroDeFormato:
+            demorado = False
+        var_resumo.set("Gerando relatório… o catálogo em PDF leva cerca de 30 segundos."
+                       if demorado else "Gerando relatório…")
         fila: queue.Queue = queue.Queue()
 
         def trabalho():  # thread secundária: nada de Tk aqui
@@ -202,7 +208,7 @@ def main() -> None:
                 TITULO, "Não foi possível ler ou gravar um arquivo. Verifique se ele existe "
                         f"e não está aberto em outro programa.\n\nDetalhe: {e}")
         else:  # num executável --windowed, uma exceção em callback do Tk some sem aviso; mostramos em diálogo
-            messagebox.showerror(TITULO, f"Erro inesperado: {e}")
+            messagebox.showerror(TITULO, f"Erro inesperado: {type(e).__name__}: {e}")
 
     def concluir(r, destino):
         cfg["pasta_saida"] = str(Path(destino).parent)
