@@ -34,17 +34,27 @@ class Resultado:
 def fatores_embalagem(desc_fic: str, un_fic: str, item: ItemTabela) -> set[float]:
     """Quantas unidades da FIC cabem na embalagem do fornecedor (candidatos)."""
     fatores: set[float] = {1}
-    if item.unidade == "CE":
+    desc = item.descricao
+    if item.unidade in ("CE", "CNT"):
         fatores.add(100)
-    for m in re.finditer(r"C/\s?(\d{1,4})\b", item.descricao):
-        fatores.add(int(m.group(1)))
-    if un_fic == "MT":
-        for m in re.finditer(r"(\d{2,4})\s?MT\b", item.descricao):
+    elif item.unidade == "MIL":
+        fatores.add(1000)
+    for m in re.finditer(r"C/\s?(\d{1,4})(?!\d)", desc):
+        if int(m.group(1)) > 0:
             fatores.add(int(m.group(1)))
-    m = re.search(r"PCTE?\s?(\d{1,4})", desc_fic)
-    if m and int(m.group(1)) > 0:
+    for m in re.finditer(r"(\d{1,4})\s?P[CÇ]S\b", desc):
+        if int(m.group(1)) > 0:
+            fatores.add(int(m.group(1)))
+    if un_fic == "MT":
+        for m in re.finditer(r"(\d{2,4})\s?M(?:TS?|ETROS)?\b", desc):
+            fatores.add(int(m.group(1)))
+        if item.unidade == "RL":
+            fatores.add(100)  # rolo padrão
+    m = re.search(r"PCTE?\s?(\d{1,4})", desc_fic) or \
+        re.search(r"(?:\bC/?)\s?(\d{1,4})\s*$", desc_fic.strip())
+    if m and int(m.group(1)) > 1:
         n = int(m.group(1))
-        fatores = {f / n for f in fatores} | {1}
+        fatores = fatores | {f / n for f in fatores}
     return fatores
 
 

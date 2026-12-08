@@ -107,3 +107,44 @@ def test_ordem_e_total():
     assert r.total == 4
     assert [l.cod_interno for l in r.iguais] == ["d"]
     assert isinstance(r, Resultado) and isinstance(r.divergentes[0], Linha)
+
+
+def test_cnt_e_milheiro():
+    assert 100 in fatores_embalagem("X", "PC", tab(un="CNT"))
+    assert 1000 in fatores_embalagem("X", "PC", tab(un="MIL"))
+
+
+def test_c_barra_com_espaco_e_colado():
+    assert 50 in fatores_embalagem("X", "PC", tab(desc="CEBEL E 1 1/2 C/ 50"))
+    assert 10 in fatores_embalagem("X", "PC", tab(desc="3M DERIVACAO C/10PÇS"))
+    assert fatores_embalagem("X", "PC", tab(desc="TAMPA C/0")) == {1}
+
+
+def test_pcs():
+    assert 16 in fatores_embalagem("X", "PC", tab(desc="380V 16PCS 1,50 X 3,50"))
+
+
+def test_rolo_sem_metragem_100m():
+    f = fatores_embalagem("CORDAO 2X2,50", "MT", tab(desc="CONDLIGHT 2X12", un="RL"))
+    assert f == {1, 100}
+    assert 300 in fatores_embalagem("CABO", "MT", tab(desc="MEGATRON 06/67 BCO 300M", un="RL"))
+    assert 50 in fatores_embalagem("SPIRAL", "MT", tab(desc="H 3/4 PRETO C/50MTS", un="RL"))
+    assert 100 not in fatores_embalagem("CORDAO", "PC", tab(desc="CONDLIGHT 2X12", un="RL"))
+
+
+def test_pacote_fic_no_fim():
+    f = fatores_embalagem("W TERM. ILHOS P/I. DUPLO 2,50MM C10", "PCT", tab(un="CNT"))
+    assert 10 in f and 100 in f and 1 in f
+    assert 10 in fatores_embalagem("TERMINAL ILHOS 1,00MM PCT 10", "PCT", tab(un="CNT"))
+
+
+def test_ilhos_c10_compara_por_pacote():
+    r = um(compra(un="PCT", desc="W TERM. ILHOS P/I. DUPLO 2,50MM C10", custo=1.97),
+           tab(un="CNT", preco=20.765))
+    (l,) = r.divergentes
+    assert l.fator == 10 and abs(l.dif - 5.41) < 0.05
+
+
+def test_nro_sem_digitos_vai_para_sem_preco():
+    r = um(compra(nro="SD132A10M"), tab())
+    assert r.sem_preco[0].motivo == "código não está na tabela"
