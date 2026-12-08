@@ -1,0 +1,72 @@
+from pypdf import PdfReader
+
+from alteratac.comparar import Linha, Resultado
+from alteratac.leitores import ItemTabela
+from alteratac.relatorio_pdf import br, gerar_pdf
+
+ARQ = {"tabela": "/x/tabela_05-12.xlsx", "compras": "/x/compras.csv", "sistema": "/x/sistema.csv"}
+
+
+def linha(cod="1", nome="PRODUTO FIC", custo=10.0, preco=11.0, fator=1, desc="FORNECEDOR XYZ",
+          un="UN", origem="sistema"):
+    novo = preco / fator
+    return Linha(cod_interno=cod, nome_fic=nome, nro="00001", custo=custo, origem_custo=origem,
+                 item=ItemTabela("00001", desc, un, preco), fator=fator, valor_novo=novo,
+                 dif=(novo - custo) / custo * 100, motivo="")
+
+
+def sem(cod="9", nome="SEM PRECO", nro="", motivo="sem código do fornecedor"):
+    return Linha(cod_interno=cod, nome_fic=nome, nro=nro, custo=1.5, origem_custo="sistema",
+                 item=None, fator=1, valor_novo=None, dif=None, motivo=motivo)
+
+
+def texto(tmp_path, resultado, arquivos=ARQ):
+    p = gerar_pdf(resultado, "05/12/2026", arquivos, tmp_path / "r.pdf")
+    return "\n".join(pg.extract_text() for pg in PdfReader(p).pages)
+
+
+def test_br():
+    assert br(1234.5) == "1.234,50"
+    assert br(0.1234, 3) == "0,123"
+
+
+def test_pdf_contem(tmp_path):
+    r = Resultado([linha()], [], [], [sem()], 2)
+    t = texto(tmp_path, r)
+    for s in ("Divergência de custo", "05/12/2026", "+10,0%", "FORNECEDOR XYZ",
+              "Sem preço na tabela", "tabela_05-12.xlsx", "Sistema: sistema.csv"):
+        assert s in t
+
+
+def test_fator_mostrado(tmp_path):
+    t = texto(tmp_path, Resultado([linha(fator=100, preco=12.0, custo=0.113)], [], [], [], 1))
+    assert "÷ 100" in t
+
+
+def test_escapa_xml(tmp_path):
+    r = Resultado([linha(desc="CABO 06/67 <BC> MEGA  &", nome="A & B <x>")], [], [],
+                  [sem(nome="SEM & <PRECO>")], 2)
+    t = texto(tmp_path, r)
+    assert "CABO 06/67 <BC> MEGA &" in t.replace("  ", " ")
+    assert "SEM & <PRECO>" in t
+
+
+def test_vazio_e_so_quedas_sem_sistema(tmp_path):
+    arq = {"tabela": "t.xlsx", "compras": "c.csv", "sistema": None}
+    t = texto(tmp_path, Resultado([], [], [], [], 0), arq)
+    assert "Maior aumento" not in t and "Sistema:" not in t
+    t = texto(tmp_path, Resultado([linha(preco=9.0)], [], [], [], 1), {"tabela": "t", "compras": "c"})
+    assert "maior queda" in t and "-10,0%" in t
+    t = texto(tmp_path, Resultado([linha(preco=11.0)], [], [], [], 1))
+    assert "Maior aumento" in t
+
+
+def test_conferir_e_idempotente(tmp_path):
+    r = Resultado([], [], [linha(preco=500.0)], [], 1)
+    assert "Conferir embalagem (1)" in texto(tmp_path, r)
+    assert "Conferir embalagem (1)" in texto(tmp_path, r)
+
+
+def test_custo_da_planilha(tmp_path):
+    r = Resultado([linha(cod="777", origem="planilha de compras")], [], [], [], 1)
+    assert "planilha de compras" in texto(tmp_path, r)
