@@ -25,6 +25,11 @@ def texto(tmp_path, resultado, arquivos=ARQ):
     return "\n".join(pg.extract_text() for pg in PdfReader(p).pages)
 
 
+def texto_forn(tmp_path, resultado, fornecedor, arquivos=ARQ):
+    p = gerar_pdf(resultado, "05/12/2026", arquivos, tmp_path / "r.pdf", fornecedor)
+    return "\n".join(pg.extract_text() for pg in PdfReader(p).pages)
+
+
 def test_br():
     assert br(1234.5) == "1.234,50"
     assert br(0.1234, 3) == "0,123"
@@ -92,3 +97,38 @@ def test_sem_preco_custo_pequeno_3_casas(tmp_path):
     t = texto(tmp_path, Resultado([], [], [], [x], 1))
     assert "0,113" in t
     assert "veja o motivo de cada um" in " ".join(t.split())
+
+
+def test_fornecedor_no_titulo_e_rodape(tmp_path):
+    t = texto_forn(tmp_path, Resultado([linha()], [], [], [], 1), "Elétrica Aricanduva")
+    assert "Divergência de custo — Elétrica Aricanduva" in t
+    assert "FIC x Elétrica Aricanduva" in t
+    assert "Casa do Lojista" not in t
+    assert "Catálogo: tabela_05-12.xlsx" in t
+    assert "Produto (catálogo Elétrica Aricanduva)" in " ".join(t.split())
+
+
+def test_padrao_continua_casa_do_lojista(tmp_path):
+    t = texto(tmp_path, Resultado([linha()], [], [], [], 1))
+    assert "Divergência de custo — Casa do Lojista" in t
+    assert "Tabela: tabela_05-12.xlsx" in t
+    assert "Produto (tabela Casa do Lojista)" in " ".join(t.split())
+    assert "preço normal" not in " ".join(t.split())
+
+
+def test_secao_e_promo(tmp_path):
+    l = linha(preco=394.206, fator=100, custo=3.71)
+    l.item.secao, l.item.promo = "ABRACADEIRA D", 370.554
+    t = " ".join(texto_forn(tmp_path, Resultado([l], [], [], [], 1), "Elétrica Aricanduva").split())
+    assert "ABRACADEIRA D" in t and "promo à vista 3,71" in t
+    assert "preço normal" in t
+
+
+def test_nota_zeros_e_rolo(tmp_path):
+    t = " ".join(texto(tmp_path, Resultado([linha()], [], [], [], 1)).split())
+    assert "047016 = 47016" in t and "100 m" in t
+
+
+def test_sem_preco_com_item_none_e_fornecedor(tmp_path):
+    t = " ".join(texto_forn(tmp_path, Resultado([], [], [], [sem()], 1), "Elétrica Aricanduva").split())
+    assert "compra da Elétrica Aricanduva" in t
