@@ -4,8 +4,10 @@ from datetime import date
 import pytest
 
 from alteratac import config
-from alteratac.app import data_do_nome, processar, resumo, validar_data
-from alteratac.leitores import ErroDeFormato
+from pypdf import PdfReader
+
+from alteratac.app import data_do_nome, nome_relatorio, processar, resumo, validar_data
+from alteratac.leitores import ErroDeFormato, ItemTabela
 
 HOJE = date(2026, 12, 8)
 
@@ -91,7 +93,7 @@ def test_processar_arquivo_inexistente(xlsx_tabela, tmp_path):
 def test_custo_vazio_vai_para_sem_preco(xlsx_tabela, tmp_path):
     from tests.conftest import CAB_COMPRAS
     c = tmp_path / "c.csv"
-    c.write_text(CAB_COMPRAS + '\n"1";"7";"PC";"X";"M";"";"CL";"88350";\n', encoding="utf-8-sig")
+    c.write_text(CAB_COMPRAS + '\n"1";"7";"PC";"X";"M";"";"CASA DO LOJISTA";"88350";\n', encoding="utf-8-sig")
     res = processar(xlsx_tabela, c, None, "05/12/2026", tmp_path / "r.pdf")
     assert len(res.sem_preco) == 1
     assert res.sem_preco[0].motivo == "custo atual zero ou vazio"
@@ -106,3 +108,34 @@ def test_resumo_texto():
     assert resumo(res) == ("Relatório gerado: 3 produtos com custo divergente "
                            "(2 subiram, 1 caíram), 1 iguais, 2 sem preço, "
                            "1 para conferir embalagem.")
+
+
+def test_nome_relatorio():
+    assert nome_relatorio("Elétrica Aricanduva", "08-12") == "Divergencia de custo Eletrica Aricanduva 08-12.pdf"
+    assert nome_relatorio("Casa do Lojista", "05-12") == "Divergencia de custo Casa do Lojista 05-12.pdf"
+
+
+def _compras_aricanduva(tmp_path):
+    from tests.conftest import CAB_COMPRAS
+    c = tmp_path / "compras_ari.csv"
+    c.write_text(CAB_COMPRAS + '\n"1";"7";"PC";"ABRAC";"M";"0,98";"COMERCIAL ELETRICA ARICANDUVA";"047016";\n',
+                 encoding="utf-8-sig")
+    return c
+
+
+def test_processar_aricanduva(monkeypatch, tmp_path):
+    from alteratac import catalogo_aricanduva
+    monkeypatch.setattr(catalogo_aricanduva, "ler_catalogo_aricanduva", lambda caminho: {
+        "47016": ItemTabela("47016", "ABRACADEIRA PRETA A 1/2", "PC", 1.021, secao="ABRAC", promo=0.96)})
+    saida = tmp_path / "r.pdf"
+    r = processar(tmp_path / "catalogo.pdf", _compras_aricanduva(tmp_path), None, "08/12/2026", saida)
+    assert len(r.divergentes) == 1 and r.divergentes[0].nro == "47016"
+    texto = "\n".join(p.extract_text() for p in PdfReader(saida).pages)
+    assert "Elétrica Aricanduva" in texto
+
+
+def test_processar_fornecedor_trocado(xlsx_tabela, tmp_path):
+    saida = tmp_path / "r.pdf"
+    with pytest.raises(ErroDeFormato, match="mesmo fornecedor"):
+        processar(xlsx_tabela, _compras_aricanduva(tmp_path), None, "05/12/2026", saida)
+    assert not saida.exists()

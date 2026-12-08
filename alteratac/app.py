@@ -1,13 +1,17 @@
 """Janela do AlteraTac (Tkinter) e o pipeline de processamento."""
 import os
+import queue
 import re
+import threading
+import unicodedata
 import webbrowser
 from datetime import date, datetime
 from pathlib import Path
 
 from alteratac.comparar import Resultado, comparar
 from alteratac.config import carregar_config, salvar_config
-from alteratac.leitores import ErroDeFormato, ler_compras, ler_sistema, ler_tabela_cl
+from alteratac.leitores import (ErroDeFormato, conferir_fornecedor, fornecedor_do_arquivo,
+                                ler_compras, ler_sistema, ler_tabela)
 from alteratac.relatorio_pdf import gerar_pdf
 
 TITULO = "AlteraTac — Divergência de custo"
@@ -36,19 +40,26 @@ def validar_data(texto: str) -> bool:
     return True
 
 
+def nome_relatorio(fornecedor: str, ddmm: str) -> str:
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", fornecedor)
+                         if not unicodedata.combining(c))
+    return f"Divergencia de custo {sem_acento} {ddmm}.pdf"
+
+
 def processar(tabela: Path, compras: Path, sistema: Path | None, data: str,
               saida: Path) -> Resultado:
     """Lê os arquivos, compara e grava o PDF em `saida`."""
-    tab = ler_tabela_cl(tabela)
+    tab = ler_tabela(tabela)
     comp = ler_compras(compras)
     sis = ler_sistema(sistema) if sistema else None
-    resultado = comparar(comp, tab, sis)
+    conferir_fornecedor(tab, comp, compras)  # antes de comparar: fornecedor trocado não gera PDF
+    resultado = comparar(comp, tab.itens, sis)
     arquivos = {"tabela": Path(tabela).name, "compras": Path(compras).name}
     if sistema:
         arquivos["sistema"] = Path(sistema).name
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
-    gerar_pdf(resultado, data, arquivos, saida)
+    gerar_pdf(resultado, data, arquivos, saida, fornecedor=tab.fornecedor)
     return resultado
 
 
@@ -91,10 +102,11 @@ def main() -> None:
     var_resumo = tk.StringVar(value="")
     estado = {"pdf": None}
 
-    tipos_planilha = [("Planilha Excel", "*.xlsx"), ("Todos os arquivos", "*.*")]
+    tipos_tabela = [("Tabela ou catálogo", "*.xlsx *.xlsm *.pdf"), ("Todos os arquivos", "*.*")]
     tipos_csv = [("Arquivo CSV", "*.csv"), ("Todos os arquivos", "*.*")]
     seletores = [
-        ("tabela", "Tabela do fornecedor (Casa do Lojista):", "pasta_tabela", tipos_planilha),
+        ("tabela", "Tabela do fornecedor (Casa do Lojista .xlsx ou Elétrica Aricanduva .pdf):",
+         "pasta_tabela", tipos_tabela),
         ("compras", "Planilha de compras (CSV):", "pasta_compras", tipos_csv),
         ("sistema", "Custos do sistema (CSV) — opcional:", "pasta_sistema", tipos_csv),
     ]
@@ -138,33 +150,61 @@ def main() -> None:
             messagebox.showerror(TITULO, "Data inválida. Use o formato dd/mm/aaaa.")
             return
         ddmm = data[:5].replace("/", "-")
+        try:
+            nome_sugerido = nome_relatorio(fornecedor_do_arquivo(Path(tabela)), ddmm)
+        except ErroDeFormato as e:
+            messagebox.showerror(TITULO, str(e))
+            return
         pasta_saida = cfg.get("pasta_saida") or str(Path(tabela).parent)
         if not Path(pasta_saida).is_dir():
             pasta_saida = str(Path(tabela).parent)
         destino = filedialog.asksaveasfilename(
             title="Salvar relatório", defaultextension=".pdf",
-            initialdir=pasta_saida,
-            initialfile=f"Divergencia de custo Casa do Lojista {ddmm}.pdf",
+            initialdir=pasta_saida, initialfile=nome_sugerido,
             filetypes=[("PDF", "*.pdf")])
         if not destino:
             return
         estado["pdf"] = None
-        var_resumo.set("")
         botao_abrir.config(state="disabled")
-        try:
-            r = processar(Path(tabela), Path(compras), Path(sistema) if sistema else None,
-                          data, Path(destino))
-        except ErroDeFormato as e:
+        botao_gerar.config(state="disabled")
+        var_resumo.set("Gerando relatório… o catálogo em PDF leva cerca de 30 segundos.")
+        fila: queue.Queue = queue.Queue()
+
+        def trabalho():  # thread secundária: nada de Tk aqui
+            try:
+                fila.put(("ok", processar(Path(tabela), Path(compras),
+                                          Path(sistema) if sistema else None,
+                                          data, Path(destino))))
+            except Exception as e:  # repassado e tratado na thread principal
+                fila.put(("erro", e))
+
+        def verificar():
+            try:
+                tipo, valor = fila.get_nowait()
+            except queue.Empty:
+                raiz.after(150, verificar)
+                return
+            botao_gerar.config(state="normal")
+            if tipo == "ok":
+                concluir(valor, destino)
+            else:
+                var_resumo.set("")
+                mostrar_erro(valor)
+
+        threading.Thread(target=trabalho, daemon=True).start()
+        raiz.after(150, verificar)
+
+    def mostrar_erro(e):
+        if isinstance(e, ErroDeFormato):
             messagebox.showerror(TITULO, str(e))
-            return
-        except OSError as e:
+        elif isinstance(e, OSError):
             messagebox.showerror(
                 TITULO, "Não foi possível ler ou gravar um arquivo. Verifique se ele existe "
                         f"e não está aberto em outro programa.\n\nDetalhe: {e}")
-            return
-        except Exception as e:  # num executável --windowed, uma exceção em callback do Tk some sem aviso; mostramos em diálogo
+        else:  # num executável --windowed, uma exceção em callback do Tk some sem aviso; mostramos em diálogo
             messagebox.showerror(TITULO, f"Erro inesperado: {e}")
-            return
+
+    def concluir(r, destino):
         cfg["pasta_saida"] = str(Path(destino).parent)
         try:
             salvar_config(cfg)
@@ -183,7 +223,8 @@ def main() -> None:
 
     botoes = ttk.Frame(quadro)
     botoes.grid(row=7, column=0, columnspan=3, sticky="w", pady=(16, 0))
-    ttk.Button(botoes, text="Gerar relatório", command=gerar).pack(side="left")
+    botao_gerar = ttk.Button(botoes, text="Gerar relatório", command=gerar)
+    botao_gerar.pack(side="left")
     botao_abrir = ttk.Button(botoes, text="Abrir PDF", command=abrir, state="disabled")
     botao_abrir.pack(side="left", padx=(8, 0))
     ttk.Label(quadro, textvariable=var_resumo, wraplength=600, justify="left").grid(
