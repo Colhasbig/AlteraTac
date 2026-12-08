@@ -46,8 +46,9 @@ def fatores_embalagem(desc_fic: str, un_fic: str, item: ItemTabela) -> set[float
         if int(m.group(1)) > 0:
             fatores.add(int(m.group(1)))
     if un_fic == "MT":
-        for m in re.finditer(r"(\d{2,4})\s?M(?:TS?|ETROS)?\b", desc):
-            fatores.add(int(m.group(1)))
+        for m in re.finditer(r"(?<![\d,.])(\d{2,4})\s?M(?:TS?|ETROS)?\b", desc):
+            if int(m.group(1)) > 0:
+                fatores.add(int(m.group(1)))
         if item.unidade == "RL":
             fatores.add(100)  # rolo padrão
     m = re.search(r"PCTE?\s?(\d{1,4})", desc_fic) or \

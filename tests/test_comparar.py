@@ -148,3 +148,12 @@ def test_ilhos_c10_compara_por_pacote():
 def test_nro_sem_digitos_vai_para_sem_preco():
     r = um(compra(nro="SD132A10M"), tab())
     assert r.sem_preco[0].motivo == "código não está na tabela"
+
+
+def test_metragem_ignora_zero_e_decimal():
+    for d in ("CABO 1,00M", "FIO 10,00 MT", "CABO 1,50M"):
+        f = fatores_embalagem("X", "MT", tab(desc=d, un="RL"))
+        assert 0 not in f and 50 not in f and f == {1, 100}, d
+    assert 300 in fatores_embalagem("X", "MT", tab(desc="A 300M"))
+    assert 20 in fatores_embalagem("X", "MT", tab(desc="A 20MT"))
+    assert 50 in fatores_embalagem("X", "MT", tab(desc="A C/50MTS"))
