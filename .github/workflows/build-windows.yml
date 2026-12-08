@@ -23,7 +23,7 @@ jobs:
         run: pip install -r requirements.txt -r requirements-dev.txt "pyinstaller>=6,<7"
 
       - name: Rodar testes
-        run: pytest -q
+        run: python -m pytest -q
 
       - name: Gerar AlteraTac.exe
         run: pyinstaller --noconfirm --onefile --windowed --name AlteraTac --paths . --add-data "alteratac/fontes;alteratac/fontes" alteratac/__main__.py
