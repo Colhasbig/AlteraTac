@@ -18,6 +18,8 @@ class ItemTabela:
     descricao: str
     unidade: str
     preco: float
+    secao: str = ""
+    promo: float | None = None
 
 
 @dataclass
