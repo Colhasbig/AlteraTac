@@ -2,6 +2,7 @@
 import csv
 import io
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,6 +30,33 @@ class ItemCompra:
     descricao: str
     custo: float
     nro: str
+    fornecedor: str = ""
+
+
+@dataclass
+class Tabela:
+    fornecedor: str
+    itens: dict[str, ItemTabela]
+
+
+# Nome de exibição -> palavra-chave (sem acento, maiúscula) para conferir a planilha de compras.
+FORNECEDORES = {
+    "Casa do Lojista": "LOJISTA",
+    "Elétrica Aricanduva": "ARICANDUVA",
+}
+
+
+def _sem_acento_maiusculo(texto: str) -> str:
+    decomposto = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in decomposto if not unicodedata.combining(c)).upper()
+
+
+def normalizar_codigo(texto: str) -> str:
+    texto = (texto or "").strip()
+    m = re.match(r"\d+", texto)
+    if m:
+        return m.group().lstrip("0").zfill(5)
+    return texto
 
 
 def _nome(caminho) -> str:
@@ -112,7 +140,8 @@ def ler_compras(caminho) -> list[ItemCompra]:
             unidade=l["Unidade"],
             descricao=l["Descrição"],
             custo=_numero_br(l["Vl. Custo"], caminho, "Vl. Custo"),
-            nro=l["NRO_FABRICANTE"].zfill(5) if l["NRO_FABRICANTE"] else "",
+            nro=normalizar_codigo(l["NRO_FABRICANTE"]),
+            fornecedor=l.get("FORNECEDOR", ""),
         )
         for l in _ler_csv(caminho, cols)
     ]
@@ -121,3 +150,34 @@ def ler_compras(caminho) -> list[ItemCompra]:
 def ler_sistema(caminho) -> dict[str, float]:
     linhas = _ler_csv(caminho, ["Cód. Produto", "Custo"])
     return {l["Cód. Produto"]: _numero_br(l["Custo"], caminho, "Custo") for l in linhas}
+
+
+def fornecedor_do_arquivo(caminho) -> str:
+    sufixo = Path(caminho).suffix.lower()
+    if sufixo in (".xlsx", ".xlsm"):
+        return "Casa do Lojista"
+    if sufixo == ".pdf":
+        return "Elétrica Aricanduva"
+    raise ErroDeFormato(
+        f"{_nome(caminho)}: formato não reconhecido. Use a tabela da Casa do Lojista (.xlsx) "
+        "ou o catálogo da Elétrica Aricanduva (.pdf)."
+    )
+
+
+def ler_tabela(caminho) -> Tabela:
+    fornecedor = fornecedor_do_arquivo(caminho)
+    if fornecedor == "Elétrica Aricanduva":
+        from alteratac import catalogo_aricanduva  # import tardio: abre o programa mais rápido
+        return Tabela(fornecedor, catalogo_aricanduva.ler_catalogo_aricanduva(caminho))
+    return Tabela(fornecedor, ler_tabela_cl(caminho))
+
+
+def conferir_fornecedor(tabela: Tabela, compras: list[ItemCompra], caminho_compras) -> None:
+    palavra = FORNECEDORES[tabela.fornecedor]
+    for c in compras:
+        if c.fornecedor and palavra not in _sem_acento_maiusculo(c.fornecedor):
+            raise ErroDeFormato(
+                f"A planilha de compras {_nome(caminho_compras)} é do fornecedor {c.fornecedor}, "
+                f"mas a tabela escolhida é da {tabela.fornecedor}. "
+                "Escolha os arquivos do mesmo fornecedor."
+            )
