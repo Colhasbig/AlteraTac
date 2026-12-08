@@ -27,6 +27,12 @@ def test_data_invalida_no_nome():
     assert data_do_nome("tabela_31-02.xlsx", HOJE) == "08/12/2026"
 
 
+def test_data_do_nome_virada_de_ano():
+    assert data_do_nome("tabela_28-12.xlsx", date(2027, 1, 5)) == "28/12/2026"
+    assert data_do_nome("tabela_05-12.xlsx", date(2026, 12, 8)) == "05/12/2026"
+    assert data_do_nome("tabela_05-01.xlsx", date(2026, 12, 28)) == "05/01/2026"
+
+
 def test_validar_data():
     assert validar_data("05/12/2026")
     assert not validar_data("31/02/2026")
@@ -80,6 +86,15 @@ def test_processar_erro_de_formato(xlsx_tabela, csv_compras_sem_nro, tmp_path):
 def test_processar_arquivo_inexistente(xlsx_tabela, tmp_path):
     with pytest.raises(OSError):
         processar(xlsx_tabela, tmp_path / "nao.csv", None, "05/12/2026", tmp_path / "r.pdf")
+
+
+def test_custo_vazio_vai_para_sem_preco(xlsx_tabela, tmp_path):
+    from tests.conftest import CAB_COMPRAS
+    c = tmp_path / "c.csv"
+    c.write_text(CAB_COMPRAS + '\n"1";"7";"PC";"X";"M";"";"CL";"88350";\n', encoding="utf-8-sig")
+    res = processar(xlsx_tabela, c, None, "05/12/2026", tmp_path / "r.pdf")
+    assert len(res.sem_preco) == 1
+    assert res.sem_preco[0].motivo == "custo atual zero ou vazio"
 
 
 def test_resumo_texto():

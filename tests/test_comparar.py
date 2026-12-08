@@ -70,8 +70,14 @@ def test_codigo_ausente():
 
 def test_custo_zero():
     r = um(compra(custo=0.0), tab())
-    assert r.sem_preco[0].motivo == "custo zero no sistema"
+    assert r.sem_preco[0].motivo == "custo atual zero ou vazio"
     assert not r.divergentes
+
+
+def test_preco_zero_na_tabela():
+    r = um(compra(custo=10.0), tab(preco=0.0))
+    assert r.sem_preco[0].motivo == "preço zero na tabela"
+    assert not r.divergentes and not r.conferir
 
 
 def test_custo_do_sistema_tem_prioridade():

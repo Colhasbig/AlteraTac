@@ -18,6 +18,8 @@ def data_do_nome(nome: str, hoje: date) -> str:
     for m in re.finditer(r"(?<!\d)(\d{1,2})[-_.](\d{1,2})(?!\d)", nome):
         try:
             d = date(hoje.year, int(m.group(2)), int(m.group(1)))
+            if (d - hoje).days > 31:  # ex.: tabela "28-12" aberta em janeiro
+                d = date(hoje.year - 1, int(m.group(2)), int(m.group(1)))
         except ValueError:
             continue
         return d.strftime("%d/%m/%Y")
@@ -66,9 +68,16 @@ def abrir_arquivo(caminho: Path) -> None:
 
 
 def main() -> None:
+    import sys
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
 
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
     cfg = carregar_config()
     raiz = tk.Tk()
     raiz.title(TITULO)
@@ -82,7 +91,7 @@ def main() -> None:
     var_resumo = tk.StringVar(value="")
     estado = {"pdf": None}
 
-    tipos_planilha = [("Planilha Excel", "*.xlsx *.xls"), ("Todos os arquivos", "*.*")]
+    tipos_planilha = [("Planilha Excel", "*.xlsx"), ("Todos os arquivos", "*.*")]
     tipos_csv = [("Arquivo CSV", "*.csv"), ("Todos os arquivos", "*.*")]
     seletores = [
         ("tabela", "Tabela do fornecedor (Casa do Lojista):", "pasta_tabela", tipos_planilha),
@@ -140,6 +149,7 @@ def main() -> None:
         if not destino:
             return
         estado["pdf"] = None
+        var_resumo.set("")
         botao_abrir.config(state="disabled")
         try:
             r = processar(Path(tabela), Path(compras), Path(sistema) if sistema else None,
@@ -152,7 +162,7 @@ def main() -> None:
                 TITULO, "Não foi possível ler ou gravar um arquivo. Verifique se ele existe "
                         f"e não está aberto em outro programa.\n\nDetalhe: {e}")
             return
-        except Exception as e:  # erro inesperado: mostra em vez de fechar a janela
+        except Exception as e:  # num executável --windowed, uma exceção em callback do Tk some sem aviso; mostramos em diálogo
             messagebox.showerror(TITULO, f"Erro inesperado: {e}")
             return
         cfg["pasta_saida"] = str(Path(destino).parent)

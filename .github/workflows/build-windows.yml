@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
 
       - name: Instalar dependências
-        run: pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+        run: pip install -r requirements.txt -r requirements-dev.txt "pyinstaller>=6,<7"
 
       - name: Rodar testes
         run: pytest -q

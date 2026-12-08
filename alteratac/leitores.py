@@ -34,6 +34,8 @@ def _nome(caminho) -> str:
 
 
 def _numero_br(texto: str, caminho, coluna: str) -> float:
+    if not texto.strip():
+        return 0.0
     try:
         return float(texto.strip().replace(".", "").replace(",", "."))
     except ValueError:

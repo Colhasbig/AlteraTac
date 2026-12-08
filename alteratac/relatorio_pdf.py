@@ -176,18 +176,22 @@ def gerar_pdf(resultado: Resultado, data_alteracao: str, arquivos: dict[str, str
             _tabela_precos(r.conferir, data_alteracao, s)]))
     h.append(KeepTogether([
         Paragraph(f"Sem preço na tabela ({len(r.sem_preco)})", s["h"]),
-        Paragraph("Produtos que a FIC compra da Casa do Lojista, mas cujo código não aparece nesta "
-                  "tabela (podem ter saído de linha ou mudado de código).", s["nota"])]))
+        Paragraph("Produtos que a FIC compra da Casa do Lojista e que não puderam ser "
+                  "comparados — veja o motivo de cada um.", s["nota"])]))
     if r.sem_preco:
         dados = [[Paragraph(t, s["cab"]) for t in
                   ["Cód. interno", "Produto no sistema FIC", "NRO_FABRICANTE", "Custo atual (R$)", "Motivo"]]]
         for x in sorted(r.sem_preco, key=lambda x: x.nome_fic):
             dados.append([Paragraph(_e(x.cod_interno), s["cel"]), Paragraph(_e(x.nome_fic), s["cel"]),
-                          Paragraph(_e(x.nro) or "—", s["cel"]), Paragraph(br(x.custo), s["r"]),
+                          Paragraph(_e(x.nro) or "—", s["cel"]), Paragraph(br(x.custo, 3 if x.custo < 1 else 2), s["r"]),
                           Paragraph(_e(x.motivo), s["cel"])])
         h.append(_tabela(dados, [22 * mm, 135 * mm, 30 * mm, 28 * mm, 58 * mm]))
     outros = [x for x in r.divergentes + r.iguais + r.conferir if x.origem_custo != "sistema"]
-    if outros:
+    if outros and not _nome(arquivos, "sistema"):
+        h.append(Paragraph(
+            "Custo atual tirado da planilha de compras (exportação do sistema não informada).",
+            s["nota"]))
+    elif outros:
         h.append(Paragraph(
             "Custo tirado da planilha de compras por não constar na exportação do sistema: "
             + ", ".join(f"{_e(x.cod_interno)} ({_e(x.nome_fic)})" for x in outros) + ".", s["nota"]))

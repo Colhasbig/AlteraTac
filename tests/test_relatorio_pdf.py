@@ -56,7 +56,7 @@ def test_vazio_e_so_quedas_sem_sistema(tmp_path):
     t = texto(tmp_path, Resultado([], [], [], [], 0), arq)
     assert "Maior aumento" not in t and "Sistema:" not in t
     t = texto(tmp_path, Resultado([linha(preco=9.0)], [], [], [], 1), {"tabela": "t", "compras": "c"})
-    assert "maior queda" in t and "-10,0%" in t
+    assert "Maior queda: -10,0%" in t
     t = texto(tmp_path, Resultado([linha(preco=11.0)], [], [], [], 1))
     assert "Maior aumento" in t
 
@@ -70,3 +70,25 @@ def test_conferir_e_idempotente(tmp_path):
 def test_custo_da_planilha(tmp_path):
     r = Resultado([linha(cod="777", origem="planilha de compras")], [], [], [], 1)
     assert "planilha de compras" in texto(tmp_path, r)
+
+
+def test_nota_custo_planilha_so_com_sistema(tmp_path):
+    r = Resultado([linha(cod="777", origem="planilha de compras")], [], [], [], 1)
+    t = " ".join(texto(tmp_path, r).split())
+    assert "por não constar na exportação do sistema: 777" in t
+    assert "exportação do sistema não informada" not in t
+
+
+def test_nota_sem_arquivo_sistema(tmp_path):
+    r = Resultado([linha(cod="777", origem="planilha de compras")], [], [], [], 1)
+    t = " ".join(texto(tmp_path, r, {"tabela": "t", "compras": "c"}).split())
+    assert "por não constar na exportação do sistema" not in t
+    assert "Custo atual tirado da planilha de compras (exportação do sistema não informada)." in t
+
+
+def test_sem_preco_custo_pequeno_3_casas(tmp_path):
+    x = sem()
+    x.custo = 0.113
+    t = texto(tmp_path, Resultado([], [], [], [x], 1))
+    assert "0,113" in t
+    assert "veja o motivo de cada um" in " ".join(t.split())

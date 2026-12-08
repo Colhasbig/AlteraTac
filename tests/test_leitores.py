@@ -54,3 +54,23 @@ def test_coluna_faltando(csv_compras_sem_nro):
 
 def test_sistema_custo(csv_sistema):
     assert ler_sistema(csv_sistema) == {"1141": 0.113}
+
+
+def test_custo_vazio_na_compras_vira_zero(tmp_path):
+    from tests.conftest import CAB_COMPRAS
+    p = tmp_path / "c.csv"
+    p.write_text(CAB_COMPRAS + '\n"1";"7";"PC";"X";"M";"";"CL";"1141";\n', encoding="utf-8-sig")
+    assert ler_compras(p)[0].custo == 0.0
+
+
+def test_custo_vazio_no_sistema_vira_zero(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text('Cód. Produto;Custo\n"1141";""\n', encoding="utf-8-sig")
+    assert ler_sistema(p) == {"1141": 0.0}
+
+
+def test_custo_texto_invalido_continua_erro(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text('Cód. Produto;Custo\n"1141";"abc"\n', encoding="utf-8-sig")
+    with pytest.raises(ErroDeFormato):
+        ler_sistema(p)

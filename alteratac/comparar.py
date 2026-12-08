@@ -74,7 +74,10 @@ def comparar(compras: list[ItemCompra], tabela: dict[str, ItemTabela],
             sem_preco.append(_sem_preco(base, None, "código não está na tabela"))
             continue
         if custo <= 0:
-            sem_preco.append(_sem_preco(base, item, "custo zero no sistema"))
+            sem_preco.append(_sem_preco(base, item, "custo atual zero ou vazio"))
+            continue
+        if item.preco <= 0:
+            sem_preco.append(_sem_preco(base, item, "preço zero na tabela"))
             continue
         fator = min(fatores_embalagem(c.descricao, c.unidade, item),
                     key=lambda k: abs(item.preco / k - custo))

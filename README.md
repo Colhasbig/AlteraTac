@@ -6,7 +6,7 @@ Ferramenta para Windows da FIC Materiais Elétricos. Ela compara a tabela de pre
 
 1. **Tabela da Casa do Lojista (.xlsx)** — obrigatória. É a tabela de preços enviada pelo fornecedor.
 2. **Planilha de compras na Casa do Lojista (.csv)** — obrigatória. Exportada do sistema, com as colunas `Cód. Interno`, `Unidade`, `Descrição`, `Vl. Custo` e `NRO_FABRICANTE`. O `NRO_FABRICANTE` é o código do produto na tabela da Casa do Lojista.
-3. **Exportação de produtos do sistema (.csv)** — opcional. Com as colunas `Cód. Produto` e `Custo`. Quando informada, o custo atual vem dela; caso contrário, vem da planilha de compras.
+3. **Exportação de produtos do sistema (.csv)** — opcional. Com as colunas `Cód. Produto` e `Custo`. Quando informada, o custo atual vem dela; produtos que não estiverem nela usam o `Vl. Custo` da planilha de compras.
 
 ## Como usar
 
@@ -23,7 +23,7 @@ O PDF lista os produtos com custo divergente: código interno, produto, data da 
 
 - **Embalagem:** quando a tabela traz o preço por embalagem (cento, caixa C/N, rolo NMT), o valor é convertido para a unidade do sistema antes de comparar.
 - **Conferir embalagem:** produtos em que, mesmo após a conversão, a diferença passa de 100%. Normalmente indica embalagem diferente da esperada; verifique manualmente.
-- **Sem preço na tabela:** produtos da planilha de compras que não puderam ser comparados: sem `NRO_FABRICANTE`, código que não está na tabela da Casa do Lojista ou custo zero no sistema. O relatório informa o motivo.
+- **Sem preço na tabela:** produtos da planilha de compras que não puderam ser comparados: sem `NRO_FABRICANTE`, código que não está na tabela da Casa do Lojista ou com custo atual zero/vazio, ou com preço zero na tabela. O relatório informa o motivo.
 
 ## Baixar o AlteraTac.exe
 
@@ -44,7 +44,7 @@ python -m alteratac
 ## Testes
 
 ```
-pip install -r requirements-dev.txt
+pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
